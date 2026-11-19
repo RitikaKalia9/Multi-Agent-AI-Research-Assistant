@@ -1,2 +1,4 @@
 crewai==X.Y.Z
 python-dotenv==A.B.C
+fastapi==X.Y.Z
+uvicorn==A.B.C

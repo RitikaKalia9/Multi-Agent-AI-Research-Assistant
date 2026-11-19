@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Agentic Research Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="bg-fx" aria-hidden="true"></div>
+
+  <div class="app">
+    <!-- ============ Sidebar ============ -->
+    <aside class="sidebar">
+      <a class="brand" href="#dashboard">
+        <span class="brand-mark" data-icon="bolt"></span>
+        <span class="brand-text"><strong>Agentic Research</strong><small>Multi-agent assistant</small></span>
+      </a>
+
+      <nav class="nav" aria-label="Main">
+        <a href="#dashboard" data-nav="dashboard"><span data-icon="grid"></span><span class="lbl-full">Dashboard</span><span class="lbl-short">Home</span></a>
+        <a href="#new" data-nav="new"><span data-icon="plus"></span><span class="lbl-full">New Research</span><span class="lbl-short">New</span></a>
+        <a href="#workspace" data-nav="workspace"><span data-icon="workflow"></span><span class="lbl-full">Agent Workspace</span><span class="lbl-short">Agents</span></a>
+        <a href="#papers" data-nav="papers"><span data-icon="papers"></span><span class="lbl-full">Research Papers</span><span class="lbl-short">Papers</span><b class="nav-badge" id="navPapersBadge" hidden>0</b></a>
+        <a href="#report" data-nav="report"><span data-icon="report"></span><span class="lbl-full">Final Report</span><span class="lbl-short">Report</span></a>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="conn" id="conn" data-state="unknown">
+          <span class="dot"></span>
+          <div><strong id="connText">Checking backend…</strong><small id="connUrl"></small></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ============ Main ============ -->
+    <main class="main">
+
+      <!-- ---------- Dashboard ---------- -->
+      <section class="page" id="page-dashboard" data-page="dashboard">
+        <div class="hero glass glow">
+          <div class="hero-copy">
+            <span class="eyebrow">Multi-agent research platform</span>
+            <h1>Welcome to your <span class="grad">research command center</span></h1>
+            <p>Four specialized AI agents collaborate in sequence: discovering papers on arXiv, analyzing the literature, checking claims and writing a structured, referenced report.</p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="#new"><span data-icon="plus"></span>New Research</a>
+              <a class="btn btn-ghost" href="#workspace"><span data-icon="workflow"></span>Open Workspace</a>
+            </div>
+          </div>
+          <div class="orbit" aria-hidden="true">
+            <div class="core"></div>
+            <div class="ring r1"><i style="--c:#10B981"></i></div>
+            <div class="ring r2"><i style="--c:#A78BFA"></i></div>
+            <div class="ring r3"><i style="--c:#F59E0B"></i></div>
+            <div class="ring r4"><i style="--c:#06B6D4"></i></div>
+          </div>
+        </div>
+
+        <h2 class="section-title">Project overview</h2>
+        <div class="stat-grid">
+          <div class="stat glass"><span class="stat-ico" data-icon="workflow"></span><span class="k">Agents</span><span class="v">4</span><span class="s">Sequential pipeline</span></div>
+          <div class="stat glass"><span class="stat-ico" data-icon="papers"></span><span class="k">Paper source</span><span class="v">arXiv</span><span class="s">Free API, no key</span></div>
+          <div class="stat glass"><span class="stat-ico" data-icon="bolt"></span><span class="k">LLM</span><span class="v">Groq</span><span class="s">Orchestrated by CrewAI</span></div>
+          <div class="stat glass"><span class="stat-ico" data-icon="check"></span><span class="k">Backend</span><span class="v" id="statBackend">Checking…</span><span class="s" id="statBackendSub"></span></div>
+        </div>
+
+        <h2 class="section-title">Current run</h2>
+        <div class="run-summary glass">
+          <div class="rs"><span class="k">Status</span><span class="v" id="dashRunStatus">No active run</span></div>
+          <div class="rs"><span class="k">Topic</span><span class="v" id="dashRunTopic">—</span></div>
+          <div class="rs"><span class="k">Papers</span><span class="v" id="dashRunPapers">—</span></div>
+          <div class="rs"><span class="k">Report</span><span class="v" id="dashRunReport">—</span></div>
+        </div>
+
+        <h2 class="section-title">How the workflow runs</h2>
+        <div class="steps" id="dashSteps"></div>
+      </section>
+
+      <!-- ---------- New Research ---------- -->
+      <section class="page" id="page-new" data-page="new">
+        <header class="page-head">
+          <span class="eyebrow">New research</span>
+          <h1>What should the agents investigate?</h1>
+          <p>Enter a topic. The backend retrieves papers from arXiv, then the four agents run one after another.</p>
+        </header>
+
+        <div class="two-col">
+          <form class="glass form-card" id="researchForm" novalidate>
+            <label for="topic">Research topic <span class="req">*</span></label>
+            <input class="field" id="topic" name="topic" type="text" maxlength="200" autocomplete="off" placeholder="e.g. Applications of Generative AI in Healthcare" required>
+
+            <label for="desc">Research description <span class="opt">optional</span></label>
+            <textarea class="field" id="desc" name="description" rows="5" maxlength="1000" placeholder="Scope, focus areas, or questions you want the agents to consider."></textarea>
+
+            <div class="form-error" id="formError" role="alert" hidden></div>
+
+            <div class="form-actions">
+              <button class="btn btn-primary btn-lg" type="submit" id="startBtn"><span data-icon="bolt"></span><span id="startBtnText">Start Research</span></button>
+              <span class="hint">Runs can take a few minutes.</span>
+            </div>
+          </form>
+
+          <aside class="glass side-card">
+            <span class="eyebrow">What happens next</span>
+            <ul class="side-list" id="nextList"></ul>
+            <div class="notice" id="backendNote" hidden>
+              <b>Backend not connected</b>
+              Start your API server, then reload. Expected at <code id="noteUrl"></code>.
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ---------- Agent Workspace ---------- -->
+      <section class="page" id="page-workspace" data-page="workspace">
+        <header class="page-head">
+          <span class="eyebrow">Agent workspace</span>
+          <h1>Live orchestration</h1>
+          <p>Each card reflects the real status reported by your backend. Light flows along a connection when one agent hands its output to the next.</p>
+        </header>
+
+        <div class="run-bar glass">
+          <div>
+            <span class="k">Topic</span>
+            <div class="rb-topic" id="runTopic">No active run</div>
+          </div>
+          <div>
+            <div class="rb-row"><span class="k">Overall progress</span><span class="k" id="runProgressPct">0 / 4 agents</span></div>
+            <div class="overall"><span id="runProgressFill"></span></div>
+          </div>
+          <div class="rb-right">
+            <span class="pill" id="runStatus" data-status="idle"><span class="dot"></span><span id="runStatusText">No active run</span></span>
+            <span class="elapsed" id="elapsed">00:00</span>
+          </div>
+        </div>
+
+        <div class="form-error" id="workspaceError" role="alert" hidden></div>
+
+        <div class="stage glass">
+          <div class="workflow" id="workflow"></div>
+        </div>
+
+        <div class="log glass">
+          <div class="log-head"><strong>Activity</strong><span class="k">Reported by backend</span></div>
+          <ul class="log-list" id="activityLog"></ul>
+          <p class="log-empty" id="logEmpty">No activity yet. Start a research run to see agent events here.</p>
+        </div>
+      </section>
+
+      <!-- ---------- Research Papers ---------- -->
+      <section class="page" id="page-papers" data-page="papers">
+        <header class="page-head">
+          <span class="eyebrow">Research papers</span>
+          <h1>Retrieved from arXiv</h1>
+          <p id="paperCount">No papers yet.</p>
+        </header>
+        <div class="paper-grid" id="paperGrid"></div>
+        <div class="empty glass" id="papersEmpty">
+          <span class="empty-ico" data-icon="papers"></span>
+          <h3>No papers retrieved</h3>
+          <p>Papers appear here once a research run retrieves them from arXiv.</p>
+          <a class="btn btn-ghost" href="#new">Start a research run</a>
+        </div>
+      </section>
+
+      <!-- ---------- Final Report ---------- -->
+      <section class="page" id="page-report" data-page="report">
+        <header class="page-head doc-head">
+          <div>
+            <span class="eyebrow">Final report</span>
+            <h1>Research report</h1>
+            <p>Generated by the Writing Agent from the full pipeline.</p>
+          </div>
+          <button class="btn btn-primary" id="downloadBtn" disabled><span data-icon="download"></span>Download Report</button>
+        </header>
+        <article class="doc glass" id="reportDoc" hidden>
+          <div class="doc-body" id="reportBody"></div>
+        </article>
+        <div class="empty glass" id="reportEmpty">
+          <span class="empty-ico" data-icon="report"></span>
+          <h3>No report yet</h3>
+          <p>The report appears here when the Writing Agent finishes.</p>
+          <a class="btn btn-ghost" href="#workspace">Open Agent Workspace</a>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/markdown.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

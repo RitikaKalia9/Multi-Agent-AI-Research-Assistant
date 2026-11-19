@@ -25,3 +25,17 @@ Topic -> Researcher -> Literature Analyst -> Fact Checker -> Report Writer -> Re
 
 The Fact Checker has no internet access in Phase 1. It flags claims that need
 verification; it does not externally verify them.
+
+Terminal 1: backend
+
+powershell
+$env:PYTHONUTF8 = "1"
+uvicorn api:app --host 127.0.0.1 --port 8000
+
+Don’t add --reload. It would restart the server and kill a running research job.
+
+Terminal 2: frontend (open a new terminal, no venv needed)
+
+powershell
+cd frontend
+python -m http.server 5500
