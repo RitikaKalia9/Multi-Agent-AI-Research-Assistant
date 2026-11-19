@@ -8,21 +8,27 @@ from crewai import Agent, Task
 def create_literature_task(agent: Agent, context: List[Task]) -> Task:
     return Task(
         description=(
-            "Using the research findings provided in the context, produce a "
-            "literature analysis for the topic: {topic}\n\n"
+            "Produce a literature analysis for the topic: {topic}\n\n"
+            "Use the research findings in the context AND the arXiv papers "
+            "below.\n\n"
+            "=== ARXIV PAPERS ===\n{papers}\n=== END OF PAPERS ===\n\n"
             "Include these sections:\n"
             "1. Major Themes\n"
-            "2. Trends and Developments\n"
-            "3. Comparison of Approaches and Findings\n"
-            "4. Research Gaps\n"
-            "5. Limitations\n\n"
-            "Base your analysis only on the provided findings. Do not invent "
-            "papers, authors or statistics. Keep it under 700 words."
+            "2. Common Findings Across Papers (cite numbers, e.g. [1][3])\n"
+            "3. Trends and Developments (use publication dates)\n"
+            "4. Comparison of Approaches and Findings (compare specific "
+            "papers: methods, scope, differences, agreements)\n"
+            "5. Research Gaps\n"
+            "6. Limitations (of the papers and of this analysis, including "
+            "that only abstracts were available, not full texts)\n\n"
+            "Rules: only cite paper numbers listed above. Base comparisons "
+            "on the abstracts only. Do not invent papers, authors, results "
+            "or statistics. If fewer than 2 papers are available, say that "
+            "a real comparison is limited. Keep it under 800 words."
         ),
         expected_output=(
-            "A structured literature analysis in Markdown with the five "
-            "sections: Major Themes, Trends and Developments, Comparison of "
-            "Approaches and Findings, Research Gaps, Limitations."
+            "A structured Markdown literature analysis with six sections, "
+            "comparing papers by number and noting gaps and limitations."
         ),
         agent=agent,
         context=context,

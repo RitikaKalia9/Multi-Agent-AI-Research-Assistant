@@ -1,4 +1,4 @@
-"""Multi-Agent AI Research Assistant: CrewAI + Groq (Phase 1)."""
+"""Multi-Agent AI Research Assistant: CrewAI + Groq + arXiv (Phase 2)."""
 
 import re
 import sys
@@ -12,6 +12,12 @@ from agents.literature_analyst import create_literature_analyst
 from agents.report_writer import create_report_writer
 from agents.researcher import create_researcher
 from config.llm_config import ConfigError, get_llm
+from services.arxiv_client import (
+    ArxivError,
+    format_papers_for_prompt,
+    format_references_markdown,
+    search_arxiv,
+)
 from tasks.fact_check_task import create_fact_check_task
 from tasks.literature_task import create_literature_task
 from tasks.report_task import create_report_task
@@ -24,13 +30,11 @@ def build_crew() -> Crew:
     """Create fresh agents, tasks and the crew (shared Groq LLM)."""
     llm = get_llm(temperature=0.3, max_tokens=3000)
 
-    # Agents
     researcher = create_researcher(llm)
     analyst = create_literature_analyst(llm)
     checker = create_fact_checker(llm)
     writer = create_report_writer(llm)
 
-    # Tasks with explicit context passing
     research_task = create_research_task(researcher)
     literature_task = create_literature_task(analyst, context=[research_task])
     fact_check_task = create_fact_check_task(
@@ -63,18 +67,37 @@ def save_report(topic: str, content: str) -> Path:
 
 def explain_error(e: Exception) -> str:
     msg = str(e).lower()
-    if "rate" in msg and "limit" in msg or "429" in msg:
+    if ("rate" in msg and "limit" in msg) or "429" in msg:
         return (
             "Groq rate limit reached. Wait about a minute and run again, "
             "or choose a shorter topic."
         )
     if "401" in msg or "invalid api key" in msg or "authentication" in msg:
         return "Invalid Groq API key. Check GROQ_API_KEY in your .env file."
-    if "decommissioned" in msg or "model" in msg and "not found" in msg:
+    if "decommissioned" in msg or ("model" in msg and "not found" in msg):
         return "Model unavailable. Update GROQ_MODEL in .env (see Groq docs)."
     if "connection" in msg or "timeout" in msg:
         return "Network problem. Check your internet connection and retry."
     return "Unexpected failure. See the error above."
+
+
+def fetch_papers(topic: str):
+    """Fetch arXiv papers. Never stops the workflow if arXiv fails."""
+    print("\n[Phase 2] Searching arXiv for papers...")
+    try:
+        papers = search_arxiv(topic, max_results=8)
+    except ArxivError as e:
+        print(f"[ARXIV WARNING] {e}")
+        print("Continuing without papers (report will say none were retrieved).")
+        return []
+
+    if not papers:
+        print("[ARXIV WARNING] No relevant papers found. Continuing without papers.")
+    else:
+        print(f"[Phase 2] Retrieved {len(papers)} relevant papers:")
+        for i, p in enumerate(papers, start=1):
+            print(f"  [{i}] {p.title} ({p.published})")
+    return papers
 
 
 def run_once(topic: str) -> bool:
@@ -84,16 +107,18 @@ def run_once(topic: str) -> bool:
         print(f"\n[CONFIG ERROR] {e}")
         return False
 
+    papers = fetch_papers(topic)
+    papers_text = format_papers_for_prompt(papers)
+
     print(f"\nStarting workflow for topic: {topic}\n")
 
     try:
-        result = crew.kickoff(inputs={"topic": topic})
+        result = crew.kickoff(inputs={"topic": topic, "papers": papers_text})
     except Exception as e:
         print(f"\n[EXECUTION ERROR] {type(e).__name__}: {e}")
         print(f"Hint: {explain_error(e)}")
         return False
 
-    # Verify outputs were produced and passed through the workflow
     stage_names = [
         "Researcher",
         "Literature Analyst",
@@ -104,10 +129,13 @@ def run_once(topic: str) -> bool:
     for name, out in zip(stage_names, result.tasks_output):
         print(f"{name:<20} output length: {len(out.raw)} characters")
 
-    report = result.raw
-    if not report or not report.strip():
+    report = (result.raw or "").strip()
+    if not report:
         print("\n[ERROR] The final report is empty.")
         return False
+
+    # Append the real, API-sourced references (not written by the LLM)
+    report += "\n\n## References\n\n" + format_references_markdown(papers) + "\n"
 
     print("\n===== FINAL RESEARCH REPORT =====\n")
     print(report)
