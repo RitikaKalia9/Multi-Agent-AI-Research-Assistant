@@ -46,17 +46,28 @@ WORKING_MESSAGE = {
     "report_writer": "Writing the final report…",
 }
 
-FRONTEND_ORIGINS = ["http://127.0.0.1:5500", "http://localhost:5500"]
+
+FRONTEND_ORIGINS = [
+    "http://127.0.0.1:5500",
+    "http://localhost:5500",
+    "https://multi-agent-ai-research-assistant-1-7tbb.onrender.com",
+]
+
 MAX_JOBS = 20
 
 app = FastAPI(title="Agentic Research Assistant API")
+
 app.add_middleware(
     CORSMiddleware,
-   allow_origins=[o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
-    or FRONTEND_ORIGINS,
+    allow_origins=[
+        o.strip()
+        for o in os.getenv("ALLOWED_ORIGINS", "").split(",")
+        if o.strip()
+    ] or FRONTEND_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 _jobs: Dict[str, Dict[str, Any]] = {}
 _lock = threading.Lock()
