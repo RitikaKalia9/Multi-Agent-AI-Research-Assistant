@@ -16,3 +16,7 @@ __pycache__/
 # Generated reports (keep the folder, ignore the content)
 outputs/*
 !outputs/.gitkeep
+
+.env
+venv/
+__pycache__/

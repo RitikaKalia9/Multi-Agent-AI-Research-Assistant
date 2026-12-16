@@ -5,17 +5,19 @@ import os
 from crewai import LLM
 from dotenv import load_dotenv
 
+from config.settings import LLM_RETRIES
+
 # Load variables from the .env file in the project root
 load_dotenv()
 
-DEFAULT_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_MODEL = "openai/gpt-oss-120b"
 
 
 class ConfigError(Exception):
     """Raised when required configuration is missing or invalid."""
 
 
-def get_llm(temperature: float = 0.3, max_tokens: int = 2048) -> LLM:
+def get_llm(temperature: float = 0.3, max_tokens: int = 2048, model: str = None) -> LLM:
     """Build and return the shared Groq LLM used by every agent."""
     api_key = (os.getenv("GROQ_API_KEY") or "").strip()
 
@@ -25,15 +27,21 @@ def get_llm(temperature: float = 0.3, max_tokens: int = 2048) -> LLM:
             "Add your real key to the .env file in the project root."
         )
 
-    model = (os.getenv("GROQ_MODEL") or DEFAULT_MODEL).strip()
+    model = (model or os.getenv("GROQ_MODEL") or DEFAULT_MODEL).strip()
 
     # CrewAI (via LiteLLM) expects the provider prefix "groq/"
     if not model.startswith("groq/"):
         model = f"groq/{model}"
+
+    extra = {}
+    if "gpt-oss" in model:
+        extra["reasoning_effort"] = "low"  # hidden reasoning counts against max_tokens
 
     return LLM(
         model=model,
         api_key=api_key,
         temperature=temperature,
         max_tokens=max_tokens,
-    )
+        num_retries=LLM_RETRIES,  # LiteLLM backs off and retries on 429 rate limits
+        **extra,
+    )

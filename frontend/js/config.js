@@ -1,7 +1,7 @@
 // Edit this file to change the backend URL or the agent list.
 
 window.APP_CONFIG = {
-  API_BASE: "http://127.0.0.1:8000", // your backend
+  API_BASE: (window.BACKEND_URL || "http://127.0.0.1:8000").replace(/\/$/, ""), // your backend
   POLL_INTERVAL_MS: 2000,            // how often to poll a running job
   HEALTH_INTERVAL_MS: 10000          // how often to check the backend is up
 };
@@ -9,9 +9,9 @@ window.APP_CONFIG = {
 // Order = real pipeline order. `key` must match the agent keys your backend reports.
 window.AGENTS = [
   {
-    key: "researcher", name: "Research Agent", role: "Source discovery",
-    color: "#10B981", rgb: "16,185,129", icon: "search",
-    responsibility: "Explores the topic, studies the retrieved arXiv papers and drafts the research overview."
+    key: "ml_discovery", name: "Research Agent", role: "Search, hybrid ranking and clustering",
+    color: "#F472B6", rgb: "244,114,182", icon: "search",
+    responsibility: "Searches arXiv and the web, ranks and clusters the papers into themes, and drafts the research overview."
   },
   {
     key: "literature_analyst", name: "Analysis Agent", role: "Literature analysis",

@@ -50,6 +50,13 @@ class Paper:
     abs_url: str = ""
     pdf_url: str = ""
     relevance: float = 0.0
+    source: str = "arXiv"  # "arXiv" or "Web (Tavily)"
+    venue: str = ""  # journal or conference, when known
+    low_relevance: bool = False
+    lexical: float = 0.0  # TF-IDF cosine similarity to the topic (+ expansion)
+    semantic: Optional[float] = None  # embedding cosine similarity; None if unavailable
+    facet_scores: Optional[List[float]] = None  # semantic score per topic part, when used
+    metadata_issues: List[str] = field(default_factory=list)  # found by metadata.validate()
 
 
 # ---------------------------------------------------------------- helpers
@@ -133,7 +140,7 @@ def _parse_entry(entry: ET.Element) -> Optional[Paper]:
         _clean(a.findtext("atom:name", default="", namespaces=NS))
         for a in entry.findall("atom:author", NS)
     ]
-    authors = [a for a in authors if a] or ["Unknown"]
+    authors = [a for a in authors if a]
 
     categories = [
         c.get("term", "") for c in entry.findall("atom:category", NS) if c.get("term")
@@ -160,6 +167,7 @@ def _parse_entry(entry: ET.Element) -> Optional[Paper]:
         doi=doi,
         abs_url=abs_url,
         pdf_url=pdf_url,
+        venue=_clean(entry.findtext("arxiv:journal_ref", default="", namespaces=NS)),
     )
 
 
@@ -180,7 +188,9 @@ def _parse_feed(xml_bytes: bytes) -> List[Paper]:
 def _score(paper: Paper, keywords: List[str]) -> float:
     """Fraction of keywords present in the title + abstract."""
     text = f"{paper.title} {paper.abstract}".lower()
-    return sum(1 for k in keywords if k in text) / len(keywords)
+    # Whole-word match (optionally plural) so that "ai" does not match "chain"
+    hits = sum(1 for k in keywords if re.search(rf"\b{re.escape(k)}(?:s|es)?\b", text))
+    return hits / len(keywords)
 
 
 def _query_papers(keywords: List[str], operator: str, count: int) -> List[Paper]:
@@ -200,7 +210,7 @@ def search_arxiv(
     topic: str,
     max_results: int = 8,
     min_relevance: float = 0.5,
-    min_wanted: int = 5,
+    min_wanted: int = 10,
 ) -> List[Paper]:
     """Search arXiv for papers on a topic and return relevant ones.
 
@@ -211,7 +221,7 @@ def search_arxiv(
     if not keywords:
         raise ArxivError("The topic has no usable keywords for searching.")
 
-    fetch_count = min(max_results * 2, 30)
+    fetch_count = min(max_results * 2, 100)
     candidates = _query_papers(keywords, "AND", fetch_count)
 
     # Too few strict matches: broaden to ANY keyword
@@ -231,37 +241,92 @@ def search_arxiv(
     return [p for _, _, p in relevant][:max_results]
 
 
-def format_papers_for_prompt(papers: List[Paper], max_abstract_chars: int = 700) -> str:
-    """Plain-text block of numbered papers for agent prompts."""
-    if not papers:
-        return "No papers were retrieved from arXiv for this topic."
+def search_arxiv_queries(queries: List[str], per_query: int = 15):
+    """Run extra arXiv searches (LLM-suggested phrasings) and return (batches, errors).
 
+    Unlike `search_arxiv` there is no keyword filter here: these queries exist to find
+    papers that use different wording, so relevance is judged later by the hybrid ranker.
+    One batch of papers per query, in arXiv's own relevance order.
+    """
+    batches: List[List[Paper]] = []
+    errors: List[str] = []
+    for query in queries:
+        keywords = extract_keywords(query, limit=5)
+        if not keywords:
+            continue
+        try:
+            batches.append(_query_papers(keywords, "AND", min(per_query, 100)))
+        except ArxivError as e:
+            errors.append(f'arXiv query "{query}" failed ({e})')
+    return batches, errors
+
+
+def format_authors(paper: Paper, limit: int = 6) -> str:
+    if not paper.authors:
+        return "Authors unavailable"
+    return ", ".join(paper.authors[:limit]) + (" et al." if len(paper.authors) > limit else "")
+
+
+def paper_year(paper: Paper) -> str:
+    match = re.match(r"(19|20)\d\d", paper.published or "")
+    return match.group(0) if match else ""
+
+
+def _trim(text: str, limit: int) -> str:
+    """Shorten an abstract but keep sentences with figures, which carry the evidence."""
+    if len(text) <= limit:
+        return text
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    ranked = sorted(range(len(sentences)),
+                    key=lambda i: (i != 0, not re.search(r"\d", sentences[i]), i))
+    chosen, used = [], 0
+    for i in ranked:
+        if used + len(sentences[i]) <= limit:
+            chosen.append(i)
+            used += len(sentences[i]) + 1
+    if not chosen:
+        return text[:limit].rsplit(" ", 1)[0] + " ..."
+    return " ".join(sentences[i] for i in sorted(chosen))
+
+
+def format_papers_for_prompt(papers: List[Paper], total_chars: int = 8000) -> str:
+    """Numbered papers for agent prompts. The character budget is shared by all papers."""
+    if not papers:
+        return "No papers were retrieved from arXiv or the web for this topic."
+
+    per_paper = max(200, min(900, total_chars // len(papers)))
     blocks = []
     for i, p in enumerate(papers, start=1):
-        abstract = p.abstract
-        if len(abstract) > max_abstract_chars:
-            abstract = abstract[:max_abstract_chars].rsplit(" ", 1)[0] + " ..."
+        flag = " [LOW RELEVANCE - use with caution]" if p.low_relevance else ""
         blocks.append(
-            f"[{i}] {p.title}\n"
-            f"Authors: {', '.join(p.authors[:6])}{' et al.' if len(p.authors) > 6 else ''}\n"
-            f"Published: {p.published} | Categories: {', '.join(p.categories) or 'N/A'}\n"
-            f"Link: {p.abs_url}\n"
-            f"Abstract: {abstract}"
+            f"[{i}] {p.title}{flag}\n"
+            f"Year: {paper_year(p) or 'unavailable'} | Source: {p.source}\n"
+            f"Abstract: {_trim(p.abstract, per_paper)}"
         )
     return "\n\n".join(blocks)
 
 
 def format_references_markdown(papers: List[Paper]) -> str:
-    """Markdown reference list built from real API data (no LLM involved)."""
+    """Markdown reference list built from real search data (no LLM involved)."""
     if not papers:
-        return "_No arXiv papers were retrieved for this topic._"
+        return "_No papers were retrieved for this topic._"
 
     lines = []
     for i, p in enumerate(papers, start=1):
-        authors = ", ".join(p.authors[:6]) + (" et al." if len(p.authors) > 6 else "")
-        year = p.published[:4] if p.published != "Unknown" else "n.d."
-        line = f"[{i}] {authors} ({year}). {p.title}. arXiv:{p.arxiv_id}. [Abstract]({p.abs_url}) | [PDF]({p.pdf_url})"
-        if p.doi:
-            line += f" | [DOI](https://doi.org/{p.doi})"
-        lines.append(line)
+        venue = p.venue or ("arXiv preprint" if p.arxiv_id else "Venue unavailable")
+        year = paper_year(p)
+        journal_year = re.search(r"\b((?:19|20)\d\d)\b", p.venue or "")
+        if p.arxiv_id and p.venue and journal_year and journal_year.group(1) != year:
+            venue = f"{p.venue} (arXiv preprint {year})"  # the year is the preprint's, the venue's differs
+        parts = [f"[{i}] {format_authors(p)} ({year or 'year unavailable'}).",
+                 f"{p.title.rstrip('.')}.", f"*{venue.rstrip('.')}*."]
+        if p.arxiv_id:
+            parts.append(f"arXiv:{p.arxiv_id}.")
+        parts.append(f"DOI: [{p.doi}](https://doi.org/{p.doi})." if p.doi else
+                     ("" if p.arxiv_id else "DOI unavailable."))
+        links = f"[Source]({p.abs_url})" if p.abs_url else "Source URL unavailable"
+        if p.pdf_url:
+            links += f" | [PDF]({p.pdf_url})"
+        parts.append(f"{links} - retrieved via {p.source}")
+        lines.append(" ".join(x for x in parts if x))
     return "\n\n".join(lines)

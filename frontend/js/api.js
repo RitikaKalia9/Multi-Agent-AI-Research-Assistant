@@ -17,7 +17,10 @@
       if (!res.ok) {
         let detail = "";
         try { const j = await res.json(); detail = j.detail || j.error || ""; } catch (_) { /* no body */ }
-        throw new ApiError(`HTTP ${res.status}${detail ? ": " + detail : ""}`, res.status);
+        if (Array.isArray(detail)) detail = detail.map((d) => d.msg).join("; ");
+        const error = new ApiError(`HTTP ${res.status}${detail ? ": " + detail : ""}`, res.status);
+        error.detail = detail;
+        throw error;
       }
       return await res.json();
     } catch (err) {
@@ -30,8 +33,13 @@
 
   window.API = {
     health: () => request("/api/health", { timeout: 4000 }),
-    startResearch: (topic, description) =>
-      request("/api/research", { method: "POST", body: JSON.stringify({ topic, description }) }),
+    startResearch: (topic, description, maxPapers) =>
+      request("/api/research", {
+        method: "POST",
+        timeout: 60000, // the topic is checked by the LLM before the job starts
+        body: JSON.stringify({ topic, description, max_papers: maxPapers })
+      }),
+    getConfig: () => request("/api/config", { timeout: 4000 }),
     getResearch: (jobId) => request(`/api/research/${encodeURIComponent(jobId)}`)
   };
-})();
+})();

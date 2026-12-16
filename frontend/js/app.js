@@ -21,7 +21,8 @@
     papers: [], report: "", events: [], error: null,
     startedAt: null, finishedAt: null,
     pollTimer: null, pollFailures: 0,
-    papersKey: "", renderedReport: null
+    papersKey: "", renderedReport: null,
+    sourceCounts: {}, warnings: [], factCheck: [], limits: null
   };
   const isActive = () => ["submitting", "queued", "running"].includes(state.status);
 
@@ -48,8 +49,12 @@
       published: p.published || p.date || "",
       categories: Array.isArray(p.categories) ? p.categories : [],
       doi: p.doi || null,
+      source: p.source || "",
       absUrl: safeUrl(p.abs_url || p.url),
-      pdfUrl: safeUrl(p.pdf_url)
+      pdfUrl: safeUrl(p.pdf_url),
+      venue: p.venue || "",
+      relevance: typeof p.relevance === "number" ? p.relevance : null,
+      low: Boolean(p.low_relevance)
     };
   }
 
@@ -88,7 +93,7 @@
 
   function buildNextList() {
     $("#nextList").innerHTML =
-      `<li><span class="badge-n" style="--c:#60A5FA;--c-rgb:96,165,250">0</span><div><b>arXiv retrieval</b>Relevant papers are fetched for your topic.</div></li>` +
+      "" +
       AGENTS.map((a, i) => `
         <li><span class="badge-n" style="--c:${a.color};--c-rgb:${a.rgb}">${i + 1}</span>
         <div><b>${a.name}</b>${a.role}</div></li>`).join("");
@@ -220,25 +225,28 @@
   }
 
   function renderPapers() {
-    const key = state.papers.map((p) => p.absUrl || p.title).join("|");
+    const key = state.papers.map((p) => `${p.absUrl || p.title}:${p.low}`).join("|");
     const badge = $("#navPapersBadge");
     badge.hidden = !state.papers.length;
     badge.textContent = state.papers.length;
     $("#papersEmpty").hidden = state.papers.length > 0;
     $("#paperCount").textContent = state.papers.length
-      ? `${state.papers.length} papers retrieved. Citation numbers match [n] in the report.`
+      ? `${state.papers.length} papers analysed (fetched ${sourceText(state.sourceCounts)}). Citation numbers match [n] in the report.`
       : "No papers yet.";
     if (key === state.papersKey) return;
     state.papersKey = key;
 
     $("#paperGrid").innerHTML = state.papers.map((p, i) => {
-      const authors = p.authors.slice(0, 6).join(", ") + (p.authors.length > 6 ? " et al." : "") || "Unknown authors";
+      const authors = p.authors.slice(0, 6).join(", ") + (p.authors.length > 6 ? " et al." : "") || "Authors unavailable";
       const long = p.abstract.length > 260;
+      const date = p.published && p.published !== "Unknown" ? p.published : (p.source || "Web");
       return `
-      <article class="paper glass">
-        <div class="paper-top"><span class="paper-idx">[${i + 1}]</span><span class="paper-date">${esc(p.published)}</span></div>
+      <article class="paper glass${p.low ? " low" : ""}">
+        <div class="paper-top"><span class="paper-idx">[${i + 1}]</span><span class="paper-date">${esc(date)}</span></div>
         <h3>${esc(p.title)}</h3>
         <p class="paper-authors">${esc(authors)}</p>
+        <p class="paper-meta">${esc(p.venue || "Venue unavailable")} · ${esc(p.source)}${p.relevance !== null ? ` · similarity ${p.relevance}` : ""}</p>
+        ${p.low ? '<span class="flag">Low relevance</span>' : ""}
         ${p.categories.length ? `<div class="chips">${p.categories.map((c) => `<span class="chip">${esc(c)}</span>`).join("")}</div>` : ""}
         <p class="paper-abs">${esc(p.abstract)}</p>
         ${long ? '<button class="link-btn" type="button" data-toggle>Show more</button>' : ""}
@@ -285,8 +293,55 @@
     $("#startBtnText").textContent = isActive() ? "Research in progress…" : "Start Research";
   }
 
+  const sourceText = (counts) =>
+    Object.entries(counts || {}).map(([k, v]) => `${k}: ${v}`).join(" · ") || "none";
+
+  function renderML() {
+    const ml = state.ml;
+    const el = $("#mlPanel");
+    el.hidden = !ml;
+    if (!ml) return;
+    el.innerHTML = `
+      <div class="ml-head"><h3>ML findings</h3><span class="ml-sub">${ml.retrieved} papers analysed of ${ml.requested} requested · fetched ${esc(sourceText(ml.sources))}${ml.silhouette !== null && ml.silhouette !== undefined ? ` · silhouette ${ml.silhouette}` : ""}</span></div>
+      ${ml.cluster_quality === "weak" ? `<p class="ml-warn">Weak clustering (silhouette ${ml.silhouette}): the papers do not split into well-separated themes, so the grouping below is exploratory and is not a research finding.</p>` : ""}
+      ${ml.excluded && ml.excluded.length ? `<p class="ml-warn">${ml.excluded.length} off-topic paper${ml.excluded.length === 1 ? "" : "s"} excluded: ${ml.excluded.map((e) => esc(e.title)).join("; ")}</p>` : ""}
+      <div class="ml-cols">
+        <div class="ml-col"><h4>${ml.cluster_quality === "weak" ? "Papers (no distinct themes)" : "Themes (K-Means)"}</h4>
+          <ul class="ml-themes">${ml.themes.map((t) => `<li class="ml-theme">
+            <div class="ml-chips"><span>${esc(t.name)}</span></div>
+            <div class="ml-meta">${t.count} paper${t.count === 1 ? "" : "s"} · similarity ${t.relevance}</div>
+            <details class="ml-members"><summary>Show papers</summary><ul>${t.titles.map((title, i) => `<li>[${t.papers[i]}] ${esc(title)}</li>`).join("")}</ul></details></li>`).join("")}</ul></div>
+        <div class="ml-col"><h4>Ranked by ${ml.ranking && ml.ranking.semantic ? "hybrid similarity (TF-IDF + embeddings)" : "similarity (TF-IDF)"}</h4>
+          <ol class="ml-papers">${ml.matches.map((m) => `<li class="ml-paper" title="lexical ${m.lexical}${m.semantic !== null && m.semantic !== undefined ? ` · semantic ${m.semantic}` : ""}"><span class="ml-num">[${m.number}]</span>
+            <span>${esc(m.title)}<span class="ml-src">${esc(m.source || "")}${m.low_relevance ? " · <b>low relevance</b>" : ""}</span></span><span class="ml-score">${m.score}</span></li>`).join("")}</ol></div>
+      </div>`;
+  }
+
+  function renderFactCheck() {
+    const el = $("#factPanel");
+    const claims = state.factCheck;
+    el.hidden = !claims.length;
+    // Rebuild only when the results change, so the panel stays stable while polling
+    const key = JSON.stringify(claims);
+    if (el.dataset.key === key) return;
+    el.dataset.key = key;
+    el.innerHTML = `
+      <div class="ml-head"><h3>Fact-checking results</h3><span class="ml-sub">Checked against retrieved abstracts only</span></div>
+      <ul class="ml-themes">${claims.map((c) => `<li class="ml-theme">
+        <span class="verdict" data-verdict="${esc(c.status.split(" ")[0].toLowerCase())}">${esc(c.status)}</span>
+        <p>${esc(c.claim)} ${c.refs.map((n) => `[${n}]`).join(" ")}</p>
+        <div class="ml-meta">${esc(c.evidence)}</div>
+        <div class="ml-meta">${esc(c.note)}</div></li>`).join("")}</ul>`;
+  }
+
+  function renderWarnings() {
+    const el = $("#runWarnings");
+    el.hidden = !state.warnings.length;
+    el.textContent = state.warnings.join(" · ");
+  }
+
   function renderAll() {
-    renderWorkflow(); renderRunBar(); renderLog(); renderPapers();
+    renderML(); renderFactCheck(); renderWarnings(); renderWorkflow(); renderRunBar(); renderLog(); renderPapers();
     renderReport(); renderDashboard(); renderStartButton();
   }
 
@@ -308,6 +363,10 @@
     state.report = data.report_markdown || state.report || "";
     state.events = Array.isArray(data.events) ? data.events : state.events;
     state.error = data.error || null;
+    state.ml = data.ml || null;
+    state.sourceCounts = data.source_counts || {};
+    state.warnings = data.warnings || [];
+    state.factCheck = data.fact_check || [];
   }
 
   function stopPolling() { clearTimeout(state.pollTimer); state.pollTimer = null; }
@@ -346,14 +405,30 @@
 
   function resetRun() {
     stopPolling();
+    state.ml = null;
     Object.assign(state, {
       jobId: null, topic: "", status: "idle", agents: freshAgents(), papers: [], report: "",
-      events: [], error: null, startedAt: null, finishedAt: null, pollFailures: 0
+      events: [], error: null, startedAt: null, finishedAt: null, pollFailures: 0,
+      sourceCounts: {}, warnings: [], factCheck: []
     });
   }
 
+  async function loadLimits() {
+    try {
+      state.limits = await window.API.getConfig();
+      const input = $("#maxPapers");
+      input.min = state.limits.min_papers;
+      input.max = state.limits.max_papers;
+      input.value = state.limits.default_papers;
+    } catch (_) { /* keep the values in the HTML */ }
+  }
+
   async function checkBackend() {
-    try { await window.API.health(); state.backend = "online"; }
+    try {
+      await window.API.health();
+      state.backend = "online";
+      if (!state.limits) await loadLimits();
+    }
     catch (_) { state.backend = "offline"; }
     renderConnection();
   }
@@ -368,7 +443,13 @@
     const description = $("#desc").value.trim();
     $("#formError").hidden = true;
 
-    if (topic.length < 3) { showFormError("Please enter a research topic (at least 3 characters)."); return; }
+    if (topic.length < 2) { showFormError("Please enter a research topic."); return; }
+    const limitInput = $("#maxPapers");
+    const maxPapers = Number(limitInput.value);
+    if (!Number.isInteger(maxPapers) || maxPapers < Number(limitInput.min) || maxPapers > Number(limitInput.max)) {
+      showFormError(`Maximum papers must be a whole number from ${limitInput.min} to ${limitInput.max}.`);
+      return;
+    }
 
     resetRun();
     state.status = "submitting";
@@ -376,7 +457,7 @@
     renderAll();
 
     try {
-      const res = await window.API.startResearch(topic, description);
+      const res = await window.API.startResearch(topic, description, maxPapers);
       if (!res || !res.job_id) throw new Error("The backend did not return a job_id.");
       state.jobId = res.job_id;
       state.status = "queued";
@@ -385,11 +466,14 @@
       renderConnection(); renderAll();
       location.hash = "#workspace";
       state.pollTimer = setTimeout(poll, 600);
+      if (res.suggestion) toast(`Did you mean <b>${esc(res.suggestion)}</b>? Your topic is unchanged; this spelling is used for searching.`);
     } catch (err) {
       resetRun();
       if (err.status === 0) state.backend = "offline";
       renderConnection(); renderAll();
-      showFormError(`Could not start the research run: ${err.message}. Make sure your backend is running at ${CFG.API_BASE}.`);
+      showFormError(err.status === 0
+        ? `Could not start the research run: ${err.message}. Make sure your backend is running at ${CFG.API_BASE}.`
+        : err.detail || err.message);
     }
   });
 

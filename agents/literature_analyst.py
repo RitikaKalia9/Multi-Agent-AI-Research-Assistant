@@ -7,8 +7,9 @@ def create_literature_analyst(llm: LLM) -> Agent:
     return Agent(
         role="Literature Analyst",
         goal=(
-            "Analyze research findings to identify major themes and trends, "
-            "compare approaches, and identify research gaps and limitations."
+            "Compare objectives, methods, datasets, metrics and results across "
+            "papers, find agreements and contradictions, and identify evidence-"
+            "backed research gaps and limitations."
         ),
         backstory=(
             "You are a meticulous academic analyst who reviews research "
@@ -19,4 +20,4 @@ def create_literature_analyst(llm: LLM) -> Agent:
         llm=llm,
         verbose=True,
         allow_delegation=False,
-    )
+    )

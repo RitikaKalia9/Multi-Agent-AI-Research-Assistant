@@ -10,6 +10,9 @@
     s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     s = s.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
     s = s.replace(/\[Needs verification\]/gi, '<span class="flag">Needs verification</span>');
+    s = s.replace(/\[AI interpretation\]/gi, '<span class="flag ai">AI interpretation</span>');
+    s = s.replace(/<strong>(Verified|Partially supported|Unsupported|Contradictory)<\/strong>/g,
+      (_, v) => `<span class="verdict" data-verdict="${v.split(" ")[0].toLowerCase()}">${v}</span>`);
     s = s.replace(/\[(\d{1,3})\](?!\()/g, '<span class="cite">[$1]</span>');
     return s;
   }
@@ -92,4 +95,4 @@
   }
 
   window.Markdown = { render, escape: escapeHtml };
-})();
+})();
