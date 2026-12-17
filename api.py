@@ -23,7 +23,7 @@ from config.llm_config import ConfigError, get_llm
 from config import settings
 from main import build_crew, crew_inputs, explain_error, pause_between_stages, save_report
 from services.paper_search import search_papers
-from services.query_expansion import expand_topic
+from services.query_expansion import clean_topic, expand_topic
 from services.ml_discovery import discover
 from services.report_builder import build_report
 from services.topic_validator import TopicCheckUnavailable, TopicError, validate_topic
@@ -200,7 +200,7 @@ def _run_job(job_id: str, topic: str, description: str) -> None:
     try:
         with _job(job_id) as j:
             j["status"] = "running"
-            limit, query = j["limit"], j["query"]
+            limit, query = j["limit"], clean_topic(j["query"])
             _set_agent(j, "ml_discovery", "running", "Searching arXiv and the web…")
             _event(j, f"Searching arXiv and the web for: {query}", "ml_discovery")
 

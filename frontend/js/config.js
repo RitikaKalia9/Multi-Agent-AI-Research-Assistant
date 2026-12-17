@@ -1,10 +1,24 @@
+
 // Edit this file to change the backend URL or the agent list.
 
+// Automatically detect local or deployed environment.
+const isLocal =
+  window.location.hostname === "localhost" ||
+  window.location.hostname === "127.0.0.1";
+
 window.APP_CONFIG = {
-  API_BASE: (window.BACKEND_URL || "https://multi-agent-ai-research-assistant-72sc.onrender.com").replace(/\/$/, ""), // your backend
-  POLL_INTERVAL_MS: 2000,            // how often to poll a running job
-  HEALTH_INTERVAL_MS: 10000          // how often to check the backend is up
+  API_BASE: (
+    window.BACKEND_URL ||
+    (isLocal
+      ? "http://127.0.0.1:8000"
+      : "https://multi-agent-ai-research-assistant-72sc.onrender.com")
+  ).replace(/\/$/, ""),
+
+  POLL_INTERVAL_MS: 2000,
+  HEALTH_INTERVAL_MS: 10000
 };
+
+console.log("Backend URL:", window.APP_CONFIG.API_BASE);
 
 // Order = real pipeline order. `key` must match the agent keys your backend reports.
 window.AGENTS = [
