@@ -1,3 +1,8 @@
+<p align="center">
+  <img src="agents-carousel.svg" alt="Animated carousel of the four agents: Find, Compare, Check, Write" width="100%">
+</p>
+
+
 # Multi-Agent AI Research Assistant
 
 ## 1. Prerequisites and Technology Stack
