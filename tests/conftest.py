@@ -11,3 +11,9 @@ def no_embedding_model(monkeypatch):
     semantic.reset()
     yield
     semantic.reset()
+
+
+@pytest.fixture(autouse=True)
+def _no_gemini_key(monkeypatch):
+    """Tests must never call the real Gemini API, even with a key in .env."""
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
