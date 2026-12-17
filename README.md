@@ -1,16 +1,10 @@
 # Multi-Agent AI Research Assistant
 
+## 1. Prerequisites and Technology Stack
+
 A multi-agent AI research assistant built using **CrewAI, FastAPI, Groq, Python, and JavaScript**.
 
-Four AI agents collaborate sequentially to automate the research process, from topic exploration and scientific paper retrieval to literature analysis, claim verification, and final report generation.
-
-## Overview
-
-The system accepts a research topic and produces a structured Markdown research report using four specialized AI agents.
-
-It retrieves research papers from arXiv and the web, ranks them using hybrid retrieval (TF-IDF + Sentence Transformer embeddings), identifies research themes using K-Means clustering, and generates a report with citations.
-
-## Technology Stack
+### Technology Stack
 
 | Technology | Purpose |
 |---|---|
@@ -22,12 +16,101 @@ It retrieves research papers from arXiv and the web, ranks them using hybrid ret
 | Tavily | Web search and research retrieval |
 | arXiv API | Scientific paper retrieval |
 | TF-IDF | Lexical similarity |
-| FastEmbed | Semantic embeddings |
+| Gemini API / FastEmbed | Semantic embeddings |
 | K-Means | Research paper clustering |
 | Crossref | Research paper metadata |
 | HTML, CSS, JavaScript | Frontend |
 
-## Multi-Agent Architecture
+## 2. Overview
+
+**Input:** The system accepts a research topic from the user.
+
+**Output:** The system generates a structured Markdown research report with citations.
+
+Four AI agents collaborate sequentially to automate the research process through the following stages:
+
+- **Retrieval:** Topic exploration and scientific paper retrieval.
+- **Analysis:** Literature analysis, comparison of papers, and identification of research gaps.
+- **Verification:** Verification of claims, quotations, and numerical findings.
+- **Final Report:** Generation of a structured research report.
+
+## 3. Main Components – Four AI Agents
+
+Each agent is responsible for a specialized task in the research pipeline.
+
+### Agent 1: Research Agent – Retrieval
+
+**Purpose:** Discover and retrieve relevant research papers based on the user's topic.
+
+**Working:**
+
+- Accepts the research topic as input.
+- Cleans the topic by removing subtitles and framing words such as "The Role of".
+- Uses Groq LLM to expand the topic into related technical concepts, keywords, synonyms, and additional search queries.
+- Searches for research papers using the **arXiv API** and the **Tavily API**.
+- Retrieves a larger pool of candidate papers before selecting the most relevant ones.
+- Removes duplicate papers using DOI, arXiv ID, URL, title, and abstract similarity.
+- Uses Crossref to retrieve and validate research paper metadata.
+- Applies **hybrid ranking** using:
+  - TF-IDF for lexical similarity (keyword matching).
+  - Embeddings from the Gemini API (or a local FastEmbed model) for semantic similarity (contextual meaning).
+- Combines lexical and semantic scores using weighted ranking or Reciprocal Rank Fusion (RRF).
+- Applies K-Means clustering to group related research papers into themes.
+- Evaluates clustering quality using silhouette score and shuffled-data comparisons.
+- Prepares a research overview containing relevant papers and identified themes.
+
+**Output:** Ranked research papers, research themes, and an initial research overview.
+
+### Agent 2: Analysis Agent – Literature Analysis
+
+**Purpose:** Analyse the retrieved research papers and identify important findings, trends, and research gaps.
+
+**Working:**
+
+- Receives the research papers and research overview from the Research Agent.
+- Compares different papers based on their methodologies, approaches, and findings.
+- Identifies common findings and recurring patterns across the literature.
+- Analyses similarities and differences between research approaches.
+- Identifies emerging trends and developments in the research area.
+- Highlights limitations of existing studies.
+- Identifies research gaps and areas that require further investigation.
+
+**Output:** Structured literature analysis containing common findings, research trends, limitations, and research gaps.
+
+### Agent 3: Decision Agent – Claim Verification
+
+**Purpose:** Verify the claims and findings generated during the research process using the retrieved research sources.
+
+**Working:**
+
+- Receives the research findings and claims from the previous agents.
+- Checks whether each claim is supported by the retrieved research abstracts.
+- Validates quotations by matching them against the original abstract text.
+- Checks numerical values, percentages, units, and publication years.
+- Handles numerical rounding and boundary conditions during verification.
+- Identifies unsupported, inconsistent, or incorrectly represented findings.
+- Flags claims that require further verification.
+- Ensures that an invented quotation is never marked as verified.
+
+**Output:** Verified claims, supporting quotations, and a list of unsupported or questionable findings.
+
+### Agent 4: Writing Agent – Final Report Generation
+
+**Purpose:** Combine the outputs of the previous three agents into a structured research report.
+
+**Working:**
+
+- Receives the research overview, literature analysis, and verification results.
+- Organises the findings into a logical report structure.
+- Combines common findings, research trends, and identified research gaps.
+- Incorporates verified claims and supporting citations.
+- Includes relevant metadata checks and verification notes.
+- Generates the final report in Markdown format.
+- Saves the generated report in the `outputs/` directory.
+
+**Output:** A structured Markdown research report containing literature findings, research gaps, verified claims, and citations.
+
+## 4. Multi-Agent Architecture Summary
 
 The system consists of four specialized agents that execute sequentially.
 
@@ -38,56 +121,67 @@ The system consists of four specialized agents that execute sequentially.
 | Decision Agent | `fact_checker` | Verifies claims, quotations, figures, and supporting evidence against retrieved abstracts. |
 | Writing Agent | `report_writer` | Combines the outputs into a structured Markdown report with citations. |
 
-## System Workflow
+## 5. System Workflow Diagram
 
 ```text
-             Research Topic
-                   |
-                   v
-             FastAPI Backend
-                   |
-                   v
-        +----------------------+
-        |   Research Agent     |
-        |                      |
-        | Topic Expansion      |
-        | arXiv + Tavily Search|
-        | Hybrid Ranking       |
-        | K-Means Clustering   |
-        +----------------------+
-                   |
-                   v
-        +----------------------+
-        |   Analysis Agent     |
-        |                      |
-        | Literature Analysis  |
-        | Trends and Research  |
-        | Gaps                 |
-        +----------------------+
-                   |
-                   v
-        +----------------------+
-        |   Decision Agent     |
-        |                      |
-        | Claim Verification   |
-        | Quote and Figure     |
-        | Validation           |
-        +----------------------+
-                   |
-                   v
-        +----------------------+
-        |    Writing Agent     |
-        |                      |
-        | Structured Report    |
-        | Citations             |
-        +----------------------+
-                   |
-                   v
-           Final Research Report
-                   |
-                   v
-              outputs/
+                 Research Topic
+                       |
+                       v
+                 FastAPI Backend
+                       |
+                       v
+        +------------------------------+
+        |        Research Agent        |
+        |                              |
+        |       Topic Expansion        |
+        |      arXiv + Tavily Search   |
+        |        Paper Retrieval       |
+        |       Duplicate Removal      |
+        |         Hybrid Ranking       |
+        |       K-Means Clustering     |
+        +------------------------------+
+                       |
+                       v
+        +------------------------------+
+        |        Analysis Agent        |
+        |                              |
+        |       Literature Analysis    |
+        |       Paper Comparison       |
+        |       Common Findings        |
+        |       Research Trends        |
+        |       Research Gaps          |
+        +------------------------------+
+                       |
+                       v
+        +------------------------------+
+        |        Decision Agent        |
+        |                              |
+        |       Claim Verification     |
+        |       Quote Validation       |
+        |       Numerical Validation   |
+        |       Evidence Checking      |
+        +------------------------------+
+                       |
+                       v
+        +------------------------------+
+        |         Writing Agent        |
+        |                              |
+        |       Findings Compilation   |
+        |       Verified Citations     |
+        |       Structured Report      |
+        |       Markdown Generation    |
+        +------------------------------+
+                       |
+                       v
+             Final Research Report
+                       |
+                       v
+                    outputs/
 ```
+
+**Overall Workflow:**
+
+Research Topic → Retrieval → Literature Analysis → Claim Verification → Final Report Generation
 
 ## Key Features
 
@@ -113,7 +207,8 @@ Combines lexical and semantic similarity to improve paper retrieval.
 - Identifies papers containing relevant technical terminology.
 
 **Sentence Embeddings (Semantic Similarity):**
-- Uses FastEmbed with `sentence-transformers/all-MiniLM-L6-v2`.
+- Uses the Gemini API (`gemini-embedding-001`) when `GEMINI_API_KEY` is set.
+- Otherwise uses FastEmbed with `sentence-transformers/all-MiniLM-L6-v2`.
 - Converts text into numerical vector representations.
 - Captures contextual similarity even when different words express similar concepts.
 
@@ -168,7 +263,7 @@ Multi-Agent-AI-Research-Assistant/
 ├── tests/                  # Automated tests
 ├── venv/                   # Python virtual environment (local only)
 │
-├── .env                    # API keys and environment variables
+├── .env                    # API keys and environment variables (local only)
 ├── .env.example            # Environment variable template
 ├── .gitignore
 │
@@ -186,16 +281,17 @@ Multi-Agent-AI-Research-Assistant/
 
 ### Prerequisites
 
-- Python 3.10 or compatible version supported by the dependencies.
+- Python 3.10 to 3.13.
 - Git.
 - Groq API key.
 - Tavily API key (for web research).
+- Gemini API key (optional, for semantic embeddings without a local model).
 - Internet connection.
 
 ### 1. Clone the Repository
 
 ```bash
-git clone <YOUR_REPOSITORY_URL>
+git clone https://github.com/RitikaKalia9/Multi-Agent-AI-Research-Assistant.git
 cd Multi-Agent-AI-Research-Assistant
 ```
 
@@ -221,6 +317,7 @@ Copy `.env.example` to `.env` and add the required API keys.
 ```env
 GROQ_API_KEY=your_groq_api_key
 TAVILY_API_KEY=your_tavily_api_key
+GEMINI_API_KEY=your_gemini_api_key
 ```
 
 Use the variable names specified in `.env.example` and configure any additional settings required by your implementation.
@@ -284,7 +381,7 @@ pip install -r requirements.txt
 uvicorn api:app --host 0.0.0.0 --port $PORT
 ```
 
-Configure the required API keys and environment variables in the Render dashboard.
+Configure the required API keys and environment variables in the Render dashboard. On a 512 MB instance, set `GEMINI_API_KEY`, because the local embedding model does not fit in memory.
 
 The frontend must use the deployed backend URL, and the backend must allow the frontend origin through CORS configuration.
 
@@ -334,7 +431,7 @@ The retrieval and clustering pipeline supports configurable parameters through `
 | `CLUSTER_NULL_RUNS` | `20` | Number of shuffled-data comparisons. |
 | `CLUSTER_ON_EMBEDDINGS` | `1` | Use embeddings instead of TF-IDF for clustering. |
 | `EXCLUDE_LOW_RELEVANCE` | `1` | Exclude weakly related papers. |
-| `FACET_RELATIVE` | `0.6` | Relative relevance threshold for topic facets. |
+| `FACET_RELATIVE` | `0.5` | Relative relevance threshold for topic facets. |
 | `EXCLUDE_MAX_SHARE` | `0.25` | Maximum proportion of candidates that can be excluded. |
 | `FACET_TERM_WEIGHT` | `0.5` | Weight assigned to related terms when widening topic facets. |
 | `DERIVE_FACETS` | `1` | Automatically derive topic facets when needed. |
@@ -348,7 +445,7 @@ The retrieval and clustering pipeline supports configurable parameters through `
 | `MAX_EXPANSION_QUERIES` | `3` | Maximum additional search queries. |
 | `CANDIDATE_POOL_FACTOR` | `2` | Candidate pool multiplier. |
 | `SEMANTIC_ENABLED` | `1` | Enable or disable semantic ranking. |
-| `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Embedding model used by FastEmbed. |
+| `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Local model used by FastEmbed (not used with Gemini). |
 | `RANKING_METHOD` | `weighted` | Ranking fusion method: `weighted` or `rrf`. |
 | `LEXICAL_WEIGHT` | `0.4` | Weight assigned to lexical similarity. |
 | `LEXICAL_SATURATION` | `0.25` | Lexical score saturation threshold. |
@@ -356,8 +453,10 @@ The retrieval and clustering pipeline supports configurable parameters through `
 | `MIN_SEMANTIC` | `0.20` | Minimum semantic relevance threshold. |
 | `LOW_RELEVANCE` | `0.07` | Lexical threshold for flagging low relevance. |
 | `LOW_SEMANTIC` | `0.35` | Semantic threshold for flagging low relevance. |
-| `LOW_FACET_SEMANTIC` | `0.15` | Minimum semantic score for the weakest topic facet. |
+| `LOW_FACET_SEMANTIC` | `0.20` | Minimum semantic score for the weakest topic facet. |
 | `DUPLICATE_SIMILARITY` | `0.98` | Abstract similarity threshold for duplicate detection. |
+
+The default semantic thresholds were chosen for the local model. Gemini gives higher similarity scores, so these thresholds need recalibration when Gemini is used.
 
 ## Testing
 
@@ -382,13 +481,14 @@ python test_researcher.py
 - Fact verification checks quotations and figures against retrieved abstracts, but semantic entailment still involves LLM judgement.
 - Numerical values written as words are not checked by the numerical validation logic.
 - Metadata recovery depends on external services and their availability.
-- Semantic ranking falls back to TF-IDF if the embedding model cannot load.
+- Semantic ranking falls back to TF-IDF if embeddings are unavailable.
 - Clustering is reported as a research theme only when its reliability checks pass.
-- Groq free-tier rate limits and token quotas can affect execution time and the number of research runs.
+- Groq and Gemini free-tier rate limits can affect execution time and the number of research runs.
+- Running research jobs are held in memory and are lost if the server restarts.
 
 ## Important Notes
 
-- The first semantic retrieval run downloads the embedding model (approximately 90 MB).
+- Without a Gemini key, the first semantic retrieval run downloads the embedding model (approximately 90 MB).
 - FastEmbed uses ONNX Runtime for embedding generation; PyTorch is not required for this embedding pipeline.
 - Research papers are processed in memory and are not stored individually on disk.
 - Only the final generated report is saved in `outputs/`.
@@ -396,7 +496,7 @@ python test_researcher.py
 
 ## Future Improvements
 
-- Improve memory efficiency for resource-constrained deployments.
+- Recalibrate relevance thresholds for Gemini embeddings.
 - Add support for full-text research paper analysis.
 - Improve asynchronous task management and recovery.
 - Add more research evaluation metrics.
