@@ -65,7 +65,7 @@ overview. Papers are not stored on disk; only the final report is saved.
 | `MAX_EXPANSION_TERMS` / `MAX_EXPANSION_QUERIES` | 12 / 3 | size of the expansion |
 | `CANDIDATE_POOL_FACTOR` | 2 | fetch this many times the paper limit, keep the best |
 | `SEMANTIC_ENABLED` | 1 | 0 = TF-IDF only, nothing is downloaded |
-| `EMBEDDING_MODEL` | sentence-transformers/all-MiniLM-L6-v2 | any Sentence-Transformers model name or local folder |
+| `EMBEDDING_MODEL` | sentence-transformers/all-MiniLM-L6-v2 | any model name FastEmbed supports |
 | `RANKING_METHOD` | weighted | `weighted` or `rrf` |
 | `LEXICAL_WEIGHT` | 0.4 | weight of TF-IDF in the fusion (semantic = 1 - this) |
 | `LEXICAL_SATURATION` | 0.25 | TF-IDF cosine that counts as a full lexical match in the weighted sum |
@@ -75,7 +75,7 @@ overview. Papers are not stored on disk; only the final report is saved.
 | `DUPLICATE_SIMILARITY` | 0.98 | abstract-embedding cosine above which two papers count as the same |
 
 The first run downloads the embedding model (about 90 MB) and needs
-`pip install -r requirements.txt` (sentence-transformers pulls in PyTorch). The score
+`pip install -r requirements.txt` (FastEmbed runs the model on ONNX Runtime, no PyTorch). The score
 thresholds are starting values: run `python live_hybrid_check.py` and adjust them to
 your model and topics.
 

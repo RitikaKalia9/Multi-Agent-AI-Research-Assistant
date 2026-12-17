@@ -17,7 +17,7 @@ _PROMPT = """You help an academic paper search engine find relevant research.
 Expand the research topic into related technical vocabulary. Reply with ONLY this JSON:
 {{"facets": [...], "concepts": [...], "synonyms": [...], "keywords": [...], "search_queries": [...]}}
 
-- facets: if the topic combines two or more distinct subjects that a relevant paper must ALL be about (for example a method AND an application area), list each as a short standalone phrase of 1 to 4 words, up to 3. If the topic is a single subject, return an empty list.
+- facets: if the topic combines two or more distinct subjects that a relevant paper must ALL be about (for example a method AND an application area), list each as a short standalone phrase of 1 to 4 words, up to 3. If the topic is a single subject, return an empty list. A subtitle listing aspects (architecture, benefits, challenges, future directions) is never a facet.
 - concepts: up to 6 closely related technical concepts, methods or sub-areas that papers on this topic discuss
 - synonyms: up to 4 alternative names, abbreviations or wordings the literature uses for the same idea
 - keywords: up to 6 short terms likely to appear in titles or abstracts of relevant papers
@@ -80,15 +80,38 @@ _FRAME = {"application", "applications", "use", "uses", "role", "impact", "revie
           "analysis", "introduction", "future", "challenges", "opportunities"}
 
 
+_ARTICLES = {"a", "an", "the"}
+_LEAD = re.compile(
+    r"^(?:(?:a|an|the)\s+)?(?:(?:systematic\s+)?(?:literature\s+)?"
+    r"(?:role|impact|review|survey|study|overview|analysis)\s+(?:of|on)\s+)?(?:(?:a|an|the)\s+)?", re.I)
+
+
+def clean_topic(topic: str) -> str:
+    """Core subject used for searching and ranking; the report keeps the user's own title.
+
+    Removes markdown marks and quotes, a subtitle that lists aspects, and a leading frame such
+    as "The Role of". Words inside the subject ("in", "for") stay, because they carry meaning.
+    """
+    text = " ".join(re.sub(r'[*`#"\u201c\u201d]', " ", topic).split())
+    head = text.split(":", 1)[0].strip()
+    if len(head.split()) >= 3:
+        text = head
+    return _LEAD.sub("", text).strip() or " ".join(topic.split())
+
+
 def derive_facets(topic: str) -> List[str]:
     """Split "applications of generative ai in healthcare" into its subjects without an LLM.
 
     Used when the LLM gave no topic parts, so the relevance gate still works offline. Framing
     words ("applications of", "review of") are dropped; fewer than two subjects means none.
     """
+    topic = " ".join(topic.split())
+    head = re.split(r":|\?|\s[-\u2013\u2014]\s", topic)[0]
+    if len(head.split()) >= 3:  # "Main subject: Benefits, Challenges, ..." - the subtitle is not a subject
+        topic = head
     parts = []
-    for part in _SPLIT.split(" ".join(topic.split())):
-        words = [w for w in part.split() if w.lower().strip(",.:;") not in _FRAME]
+    for part in _SPLIT.split(topic):
+        words = [w for w in part.split() if w.lower().strip(",.:;") not in _FRAME | _ARTICLES]
         if words:
             parts.append(" ".join(words))
     return parts[:3] if len(parts) >= 2 else []

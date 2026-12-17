@@ -377,3 +377,19 @@ def test_report_caps_the_excluded_list():
     text = md_line = __import__("services.report_builder", fromlist=["_methodology"])._methodology("t", "t", result, [])
     assert "Excluded as off-topic (12;" in text and "Off topic 7" in text and "Off topic 8" not in text
     assert "and 4 more" in text
+
+
+def test_derived_facets_ignore_articles_and_subtitle():
+    from services.query_expansion import derive_facets
+    topic = ("The Role of Multi-Agent AI Systems in Automating Software Development: "
+             "Architecture, Benefits, Challenges, and Future Research Directions")
+    assert derive_facets(topic) == ["Multi-Agent AI Systems", "Automating Software Development"]
+
+
+def test_clean_topic_keeps_the_core_subject():
+    from services.query_expansion import clean_topic
+    title = ("**\u201cThe Role of Multi-Agent AI Systems in Automating Software Development: "
+             "Architecture, Benefits, Challenges, and Future Research Directions\u201d**")
+    assert clean_topic(title) == "Multi-Agent AI Systems in Automating Software Development"
+    assert clean_topic("machine learning in healthcare") == "machine learning in healthcare"
+    assert clean_topic("Theory of mind in LLMs") == "Theory of mind in LLMs"

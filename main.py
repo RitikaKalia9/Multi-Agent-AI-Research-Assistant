@@ -19,7 +19,7 @@ from config.llm_config import ConfigError, get_llm
 from config import settings
 from services.arxiv_client import format_papers_for_prompt
 from services.paper_search import search_papers
-from services.query_expansion import expand_topic
+from services.query_expansion import clean_topic, expand_topic
 from services.report_builder import build_report
 from services import token_budget  # noqa: F401 - caps the size of every LLM request
 from tasks.fact_check_task import create_fact_check_task
@@ -159,7 +159,7 @@ def run_once(topic: str) -> bool:
         print(f"\n[INVALID TOPIC] {e}")
         return False
 
-    query = suggestion or topic
+    query = clean_topic(suggestion or topic)
     if suggestion:
         print(f"Did you mean: {suggestion}? (used for searching only)")
 

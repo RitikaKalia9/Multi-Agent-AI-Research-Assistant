@@ -1,4 +1,4 @@
-"""Sentence-Transformers embeddings for semantic similarity.
+"""Sentence-embedding model (via FastEmbed) for semantic similarity.
 
 The model is loaded lazily, once. If it cannot be loaded (package missing, no internet
 for the first download), `get_encoder()` returns None and ranking falls back to TF-IDF
@@ -17,19 +17,20 @@ _state = {"model": None, "encoder": None, "error": ""}
 
 
 class SentenceTransformerEncoder:
-    """encode(texts) -> unit-length vectors, one row per text."""
+    """encode(texts) -> unit-length vectors, one row per text.
+
+    Runs the sentence-transformers model through FastEmbed (ONNX Runtime), without PyTorch.
+    """
 
     def __init__(self, model_name: str):
-        from sentence_transformers import SentenceTransformer  # heavy import, done lazily
+        from fastembed import TextEmbedding  # heavy import, done lazily
 
         self.model_name = model_name
-        self.model = SentenceTransformer(model_name)
+        self.model = TextEmbedding(model_name=model_name, threads=1)
 
     def encode(self, texts: Iterable[str]) -> np.ndarray:
-        vectors = self.model.encode(
-            list(texts), batch_size=32, convert_to_numpy=True,
-            normalize_embeddings=True, show_progress_bar=False)
-        return np.asarray(vectors, dtype=float)
+        vectors = list(self.model.embed(list(texts), batch_size=8))  # small batches limit peak memory
+        return unit_rows(np.asarray(vectors, dtype=float))
 
 
 def get_encoder() -> Optional[object]:
