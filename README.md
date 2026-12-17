@@ -183,6 +183,124 @@ The system consists of four specialized agents that execute sequentially.
 
 Research Topic → Retrieval → Literature Analysis → Claim Verification → Final Report Generation
 
+## 6. Agent Workflow Summary
+
+**Quick flow:** Find → Compare → Check → Write
+
+```mermaid
+flowchart TD
+    A([Research Topic]) --> B[FastAPI Backend]
+    B --> C
+
+    subgraph C["Agent 1: Research Agent (ml_discovery) - FIND"]
+        C1[Clean topic] --> C2[Expand topic with Groq LLM]
+        C2 --> C3[Search arXiv + Tavily]
+        C3 --> C4[Collect larger candidate pool]
+        C4 --> C5[Remove duplicates]
+        C5 --> C6[Validate metadata with Crossref]
+        C6 --> C7[Hybrid ranking: TF-IDF + Embeddings]
+        C7 --> C8[K-Means clustering]
+        C8 --> C9[Silhouette + shuffled-data check]
+    end
+
+    C --> D
+
+    subgraph D["Agent 2: Analysis Agent (literature_analyst) - COMPARE"]
+        D1[Compare methods and findings] --> D2[Find common patterns]
+        D2 --> D3[Identify trends]
+        D3 --> D4[Highlight limitations]
+        D4 --> D5[Identify research gaps]
+    end
+
+    D --> E
+
+    subgraph E["Agent 3: Decision Agent (fact_checker) - CHECK"]
+        E1[Check claims against abstracts] --> E2[Validate quotations]
+        E2 --> E3[Validate numbers, units, years]
+        E3 --> E4[Flag unsupported claims]
+        E4 --> E5[Never mark invented quotes as verified]
+    end
+
+    E --> F
+
+    subgraph F["Agent 4: Writing Agent (report_writer) - WRITE"]
+        F1[Organise report structure] --> F2[Merge findings, trends, gaps]
+        F2 --> F3[Add verified claims + citations]
+        F3 --> F4[Add verification notes]
+        F4 --> F5[Generate Markdown report]
+    end
+
+    F --> G([Final Report saved in outputs/])
+```
+
+### Agent 1: Research Agent (`ml_discovery`) – Find
+
+| Step | Action | Tool / Method |
+|---|---|---|
+| 1 | Clean the topic (remove subtitles and framing words like "The Role of") | Text cleaning |
+| 2 | Expand into keywords, synonyms and extra queries | Groq LLM |
+| 3 | Search using original and expanded queries | arXiv API + Tavily |
+| 4 | Collect a larger candidate pool | `CANDIDATE_POOL_FACTOR` |
+| 5 | Remove duplicates | DOI, arXiv ID, URL, title, abstract similarity |
+| 6 | Validate and recover metadata | Crossref |
+| 7 | Score papers (keyword + meaning) | TF-IDF + Gemini / FastEmbed |
+| 8 | Combine scores | Weighted or RRF |
+| 9 | Group papers into themes | K-Means |
+| 10 | Verify clusters are reliable | Silhouette score + shuffled-data baseline |
+
+**Output:** Ranked papers, research themes, research overview
+
+### Agent 2: Analysis Agent (`literature_analyst`) – Compare
+
+| Step | Action |
+|---|---|
+| 1 | Receive papers and overview from Agent 1 |
+| 2 | Compare methodologies, approaches and findings |
+| 3 | Identify common findings and recurring patterns |
+| 4 | Analyse similarities and differences between approaches |
+| 5 | Identify emerging trends |
+| 6 | Highlight limitations of existing studies |
+| 7 | Identify research gaps |
+
+**Output:** Common findings, trends, limitations, research gaps
+
+### Agent 3: Decision Agent (`fact_checker`) – Check
+
+| Step | Action |
+|---|---|
+| 1 | Receive claims and findings from previous agents |
+| 2 | Check each claim against retrieved abstracts |
+| 3 | Match quotations against original abstract text |
+| 4 | Check numbers, percentages, units and years (rounding and boundaries) |
+| 5 | Flag unsupported, inconsistent or misrepresented findings |
+| 6 | Mark claims needing further verification |
+| 7 | Rule: an invented quotation is never marked as verified |
+
+**Output:** Verified claims, supporting quotations, list of questionable findings
+
+### Agent 4: Writing Agent (`report_writer`) – Write
+
+| Step | Action |
+|---|---|
+| 1 | Receive overview, analysis and verification results |
+| 2 | Organise into a logical report structure |
+| 3 | Combine findings, trends and research gaps |
+| 4 | Add verified claims and citations |
+| 5 | Include metadata checks and verification notes |
+| 6 | Generate the Markdown report |
+| 7 | Save to `outputs/` |
+
+**Output:** Structured Markdown research report with citations
+
+### Quick Revision
+
+| Agent | Role | Core Question |
+|---|---|---|
+| Research | Librarian | Which papers matter? |
+| Analysis | Reviewer | What do they say, and what is missing? |
+| Decision | Fact-checker | Is it supported by the sources? |
+| Writing | Editor | How do I present it clearly? |
+
 ## Key Features
 
 ### 1. Intelligent Topic Processing
