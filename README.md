@@ -620,10 +620,6 @@ python test_researcher.py
 - Add more research evaluation metrics.
 - Expand support for additional scholarly databases.
 
-## License
-
-Add the appropriate license information for this repository.
-
 ---
 
 **Multi-Agent AI Research Assistant**  
